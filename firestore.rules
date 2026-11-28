@@ -1,0 +1,13 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Rooms are keyed by a random 6-digit invite code shared between two partners.
+    match /rooms/{roomCode} {
+      allow read, create, update: if roomCode.matches('^[0-9]{6}$');
+
+      match /notes/{noteId} {
+        allow read, create: if roomCode.matches('^[0-9]{6}$');
+      }
+    }
+  }
+}
