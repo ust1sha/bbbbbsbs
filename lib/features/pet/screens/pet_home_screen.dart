@@ -53,9 +53,25 @@ class _PetHomeScreenState extends State<PetHomeScreen>
     _ownsController = widget.controller == null;
     _controller = widget.controller ??
         CalfController(
-          onPetted: HapticHelper.light,
+          onPetted: () {
+            HapticHelper.light();
+            widget.roomController?.syncWidgetFromApp(
+              mode: _controller.mode,
+              tygidyk: _controller.energy,
+              isHappy: true,
+              force: true,
+            );
+          },
           onBounceImpact: HapticHelper.light,
-          onModeChanged: HapticHelper.selection,
+          onModeChanged: () {
+            HapticHelper.selection();
+            widget.roomController?.syncWidgetFromApp(
+              mode: _controller.mode,
+              tygidyk: _controller.energy,
+              isHappy: _controller.calf.happyTimer > 0,
+              force: true,
+            );
+          },
           onShakePeak: HapticHelper.medium,
         );
 
@@ -96,9 +112,21 @@ class _PetHomeScreenState extends State<PetHomeScreen>
     if (rc == null) return;
     if (state == AppLifecycleState.resumed) {
       rc.setAppForeground(true);
+      rc.syncWidgetFromApp(
+        mode: _controller.mode,
+        tygidyk: _controller.energy,
+        isHappy: _controller.calf.happyTimer > 0,
+        force: true,
+      );
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.detached) {
+      rc.syncWidgetFromApp(
+        mode: _controller.mode,
+        tygidyk: _controller.energy,
+        isHappy: _controller.calf.happyTimer > 0,
+        force: true,
+      );
       rc.setAppForeground(false);
     }
   }
@@ -119,8 +147,19 @@ class _PetHomeScreenState extends State<PetHomeScreen>
             _controller.mode == CalfMode.run;
         if (active) {
           rc.reportTygidyk(_controller.energy);
+          rc.syncWidgetFromApp(
+            mode: _controller.mode,
+            tygidyk: _controller.energy,
+            isHappy: _controller.calf.happyTimer > 0,
+          );
         } else if (_wasActiveTygidyk) {
           rc.reportTygidyk(_controller.energy, force: true);
+          rc.syncWidgetFromApp(
+            mode: _controller.mode,
+            tygidyk: _controller.energy,
+            isHappy: _controller.calf.happyTimer > 0,
+            force: true,
+          );
         }
         _wasActiveTygidyk = active;
       }

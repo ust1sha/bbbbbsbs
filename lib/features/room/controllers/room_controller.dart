@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../pet/models/calf_mode.dart';
 import '../../widget/services/calf_home_widget_service.dart';
 import '../models/couple_note.dart';
 import '../models/pet_room.dart';
@@ -56,6 +57,11 @@ class RoomController extends ChangeNotifier {
   DateTime _lastTygidykSyncAt = DateTime.fromMillisecondsSinceEpoch(0);
   double _lastSyncedTygidyk = 0;
 
+  CalfMode _localMode = CalfMode.sit;
+  double? _localTygidyk;
+  bool _localHappy = false;
+  DateTime _lastWidgetSyncAt = DateTime.fromMillisecondsSinceEpoch(0);
+
   bool get hasSession => session != null;
 
   double get currentSatiety =>
@@ -103,6 +109,8 @@ class RoomController extends ChangeNotifier {
       if (loaded != null) {
         session = loaded;
         _attachToRoom(loaded);
+      } else {
+        unawaited(_widgetService.syncPlaceholderIfNeeded());
       }
     } finally {
       isInitializing = false;
@@ -143,6 +151,7 @@ class RoomController extends ChangeNotifier {
       session = nextSession;
       room = created;
       _attachToRoom(nextSession);
+      await _syncWidgetNow(force: true);
       return true;
     } catch (e) {
       errorMessage = e.toString();
@@ -196,6 +205,7 @@ class RoomController extends ChangeNotifier {
       session = nextSession;
       room = joined;
       _attachToRoom(nextSession);
+      await _syncWidgetNow(force: true);
       return true;
     } catch (e) {
       errorMessage = e.toString();
@@ -257,13 +267,49 @@ class RoomController extends ChangeNotifier {
     } catch (_) {}
   }
 
+  /// Mirrors the live app state (Sit/Run, Тыгыдык, happy reaction) directly
+  /// to the home screen widget so the widget always matches the app.
+  Future<void> syncWidgetFromApp({
+    CalfMode? mode,
+    double? tygidyk,
+    bool? isHappy,
+    bool force = false,
+  }) async {
+    if (mode != null) _localMode = mode;
+    if (tygidyk != null) _localTygidyk = tygidyk;
+    if (isHappy != null) _localHappy = isHappy;
+
+    final now = DateTime.now();
+    if (!force && now.difference(_lastWidgetSyncAt).inMilliseconds < 800) {
+      return;
+    }
+    await _syncWidgetNow(force: force);
+  }
+
+  Future<void> _syncWidgetNow({bool force = false}) async {
+    final currentSession = session;
+    final currentRoom = room;
+    if (currentSession == null || currentRoom == null) return;
+    _lastWidgetSyncAt = DateTime.now();
+    await _widgetService.syncRoom(
+      room: currentRoom,
+      myUserId: currentSession.userId,
+      localMode: _localMode,
+      localTygidyk: _localTygidyk,
+      localIsHappy: _localHappy,
+      force: force,
+    );
+  }
+
   Future<void> feedCalf() async {
     final current = session;
     if (current == null) return;
     _lastFedMs = DateTime.now().millisecondsSinceEpoch;
+    _localHappy = true;
     try {
       await _repo.feedCalf(code: current.roomCode, userId: current.userId);
     } catch (_) {}
+    await _syncWidgetNow(force: true);
   }
 
   Future<void> reportTygidyk(double value, {bool force = false}) async {
@@ -357,6 +403,7 @@ class RoomController extends ChangeNotifier {
     _clockTimer?.cancel();
     _clockTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       _evaluateOnlineState();
+      _syncWidgetNow();
       notifyListeners();
     });
   }
@@ -390,7 +437,7 @@ class RoomController extends ChangeNotifier {
     }
 
     _evaluateOnlineState();
-    _widgetService.syncRoom(room: updated, myUserId: s.userId);
+    _syncWidgetNow();
     notifyListeners();
   }
 

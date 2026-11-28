@@ -1,6 +1,7 @@
 import 'package:barashik/features/pet/screens/pet_home_screen.dart';
 import 'package:barashik/features/room/controllers/room_controller.dart';
 import 'package:barashik/features/room/repositories/local_room_repository.dart';
+import 'package:barashik/features/widget/services/calf_home_widget_service.dart';
 import 'package:barashik/main.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
+    CalfHomeWidgetService.disableSnapshotRenderingForTests = true;
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
       const MethodChannel('dev.fluttercommunity.plus/sensors/method'),
@@ -26,6 +28,10 @@ void main() {
       const MethodChannel('home_widget'),
       (_) async => true,
     );
+  });
+
+  tearDownAll(() {
+    CalfHomeWidgetService.disableSnapshotRenderingForTests = false;
   });
 
   setUp(() {
